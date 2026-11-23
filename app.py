@@ -1,7 +1,7 @@
 import os
 import re
 import json
-from flask import Flask, request, jsonify, send_from_directory, Response, stream_with_context
+from flask import Flask, abort, request, jsonify, make_response, send_from_directory, Response, stream_with_context
 from flask_cors import CORS
 from admin_routes import init_admin
 from astrology.routes import blueprint as astrology_blueprint, reject_astrology_chat
@@ -134,12 +134,30 @@ def session_clear():
         return jsonify({'error': str(e)}), 500
 
 
+
+MAX_QUESTION_LENGTH = 4_000
+
+
+def validated_chat_input():
+    data = request.get_json(silent=True)
+    if data is None and not request.is_json:
+        data = {}
+    message = data.get('message', '') if isinstance(data, dict) else None
+    if not isinstance(message, str) or len(message) > MAX_QUESTION_LENGTH:
+        abort(make_response(jsonify({
+            'error': True,
+            'response': 'Questions must be text and at most 4,000 characters.',
+        }), 400))
+    return data, message.strip()
+
+
 @app.route('/chat', methods=['POST'])
 @track_reading
 def chat():
     rejected = reject_astrology_chat()
     if rejected is not None:
         return rejected
+    data, user_message = validated_chat_input()
     try:
         oracle = get_oracle()
     except ValueError as e:
@@ -149,8 +167,6 @@ def chat():
             'error': True
         }), 500
 
-    data = request.get_json(silent=True) or {}
-    user_message = data.get('message', '').strip()
     session_id = data.get('session_id', 'default')
     spread_type = data.get('spread_type', '3-card')
     explicit_mode = data.get('mode')
@@ -229,6 +245,7 @@ def chat_stream():
     rejected = reject_astrology_chat()
     if rejected is not None:
         return rejected
+    data, user_message = validated_chat_input()
     try:
         oracle = get_oracle()
     except ValueError as e:
@@ -236,8 +253,6 @@ def chat_stream():
             yield f"event: error\ndata: {json.dumps({'error': error})}\n\n"
         return Response(error_gen(), mimetype='text/event-stream')
 
-    data = request.get_json(silent=True) or {}
-    user_message = data.get('message', '').strip()
     session_id = data.get('session_id', 'default')
     spread_type = data.get('spread_type')
     explicit_mode = data.get('mode')

@@ -122,7 +122,7 @@
             <form id="reading-form" onsubmit="event.preventDefault(); executeConsultation()">
                 <fieldset class="step-section" id="spread-step"><legend id="spread-step-title">Choose your spread</legend><div id="spread-options" class="spread-grid"></div></fieldset>
                 <details id="tradition-modifiers" class="reading-options" hidden><summary>Reading options</summary><div class="option-controls"></div></details>
-                <div class="question-section"><label for="user-inquiry">Your question <span>(optional)</span></label><textarea id="user-inquiry" class="prompt-textarea" rows="2" placeholder="What is on your mind?" aria-describedby="question-help"></textarea><p id="question-help" class="field-help">Leave blank for general guidance.</p>
+                <div class="question-section"><label for="user-inquiry">Your question <span>(optional)</span></label><textarea id="user-inquiry" class="prompt-textarea" rows="2" maxlength="4000" placeholder="What is on your mind?" aria-describedby="question-help"></textarea><p id="question-help" class="field-help">Leave blank for general guidance.</p>
                     <details class="question-inspiration"><summary>Need inspiration?</summary><div class="topic-chips">
                         <button type="button" class="topic-chip" onclick="setInquiry('What general guidance and spiritual truth do I need to hear right now?')">General guidance</button>
                         <button type="button" class="topic-chip" onclick="setInquiry('What do I need to know regarding my love life and relationships?')">Love & relationships</button>
