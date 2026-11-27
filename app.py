@@ -65,6 +65,31 @@ def index():
     return send_from_directory(app.static_folder, 'index.html')
 
 
+@app.route('/privacy')
+@app.route('/privacy/')
+def privacy_page():
+    return send_from_directory(app.static_folder, 'privacy.html')
+
+
+@app.route('/robots.txt')
+def robots_txt():
+    return send_from_directory(app.static_folder, 'robots.txt', mimetype='text/plain')
+
+
+@app.route('/sitemap.xml')
+def sitemap_xml():
+    return send_from_directory(app.static_folder, 'sitemap.xml', mimetype='application/xml')
+
+
+@app.errorhandler(404)
+def page_not_found(_error):
+    if request.path.startswith(('/api/', '/analytics/', '/session/')) or (
+        request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html
+    ):
+        return jsonify({'error': 'Not found'}), 404
+    return send_from_directory(app.static_folder, '404.html'), 404
+
+
 @app.get('/astrology/')
 def astrology_page():
     if os.getenv('ORACLE_ASTROLOGY_ENABLED') != '1':

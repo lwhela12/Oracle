@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /analytics/
+Disallow: /chat
+Disallow: /init
+Disallow: /session/
+
+Sitemap: https://www.qoracle.app/sitemap.xml
