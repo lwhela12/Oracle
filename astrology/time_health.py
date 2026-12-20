@@ -1,17 +1,15 @@
 """Offline operational status of the pinned Earth-rotation data."""
 from datetime import date, datetime, timezone
 from functools import lru_cache
-from hashlib import sha256
 from importlib.metadata import version
-from importlib.resources import files
+
+from astrology.jpl.time_scales import load_pinned_timescale
 
 
 @lru_cache(maxsize=1)
 def _data_version():
-    from skyfield.api import load
-    timescale = load.timescale(builtin=True)
+    timescale, digest = load_pinned_timescale()
     last = timescale.tt_jd(float(timescale.delta_t_table[0][-1])).tt_strftime('%Y-%m-%d')
-    digest = sha256(files('skyfield.data').joinpath('iers.npz').read_bytes()).hexdigest()
     return last, digest, version('skyfield')
 
 

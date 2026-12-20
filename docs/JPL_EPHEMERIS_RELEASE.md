@@ -59,9 +59,12 @@ Chart warnings remain visible in calculation details and in saved facts.
 ## Time-data maintenance
 
 Run `python scripts/check_ephemeris_release.py` before each release. It verifies
-the bundled kernel, records a hash of Skyfield's `iers.npz`, and fails if the
-table has expired or has 45 or fewer days remaining. The initial table ends
-2027-01-23 and includes predictions, not only finalized observations.
+the bundled kernel and the pinned Earth-rotation table (`astrology/jpl/data/iers.npz`),
+records its SHA-256 hash, and fails if the table has expired or has 45 or fewer
+days remaining. The current pinned table ends 2027-12-24 (from USNO
+`finals2000A.all`, retrieved 2026-12-20; initial 2026-10-04 release used
+Skyfield 1.55's bundled table ending 2027-01-23) and includes predictions, not
+only finalized observations.
 
 `.github/workflows/ephemeris-health.yml` runs this check on main pushes, pull
 requests, manual dispatch and weekly on Monday. GitHub Actions failure status
@@ -71,11 +74,16 @@ No personal birth details, API key or database credential are used by this job.
 When the check flags a refresh:
 
 1. Review the current official IERS/USNO data and Skyfield release/data notes.
-   Prefer an updated pinned Skyfield distribution; never fetch changing time
-   tables on a request. Verify the new table end date and published leap seconds.
-2. Update the pin and third-party notices if necessary. Record the new data hash
-   from the release check. Re-run historical UTC/drift/leap-second and chart
-   reference tests, then compare before/after results on synthetic boundary cases.
+   Prefer an updated pinned Skyfield distribution if one carries fresher IERS
+   data; otherwise rebuild the pinned offline archive `astrology/jpl/data/iers.npz`
+   from official USNO `finals2000A.all` via `python scripts/build_iers_data.py`.
+   Never fetch changing time tables on a request. Verify the new table end date
+   and published leap seconds (`tai-utc.dat`).
+2. Update `IERS_SHA256` in `astrology/jpl/time_scales.py`,
+   `astrology/jpl/data/iers.SOURCE.md`, and third-party notices if necessary.
+   Record the new data hash from the release check. Re-run historical
+   UTC/drift/leap-second and chart reference tests, then compare before/after
+   results on synthetic boundary cases.
 3. Build and verify a new production candidate, then promote it. Existing saved
    readings keep their original provenance; only new calculations use new data.
 

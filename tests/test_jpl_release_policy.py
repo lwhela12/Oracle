@@ -47,3 +47,20 @@ class ReleasePolicyTests(unittest.TestCase):
             self.assertEqual(result.json['engine']['ephemeris_model'], 'JPL DE440s')
             with patch('astrology.time_health.time_health', return_value={'status':'expired'}):
                 self.assertEqual(app.test_client().get('/astrology/health').status_code,503)
+
+    @unittest.skipUnless(importlib.util.find_spec('skyfield'), 'optional JPL dependencies unavailable')
+    def test_check_ephemeris_release_script_reports_healthy(self):
+        import subprocess, sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        proc = subprocess.run(
+            [sys.executable, 'scripts/check_ephemeris_release.py'],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload['status'], 'healthy')
+        self.assertEqual(payload['time_data_sha256'], payload['engine']['time_data_sha256'])

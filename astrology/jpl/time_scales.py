@@ -5,6 +5,12 @@ or Swiss implementation is copied. See TIME_POLICY.md for the limits of the
 pre-1961 approximation and of predictions beyond bundled Earth-rotation data.
 """
 from datetime import datetime, timezone
+from hashlib import sha256
+import io
+from pathlib import Path
+
+IERS_DATA_PATH = Path(__file__).resolve().parent / 'data' / 'iers.npz'
+IERS_SHA256 = '6b69a4eb327ccc82892a370d4b579de9a9714af6c1fd0e5bcad5d205b7437b4f'
 
 # Effective date, TAI minus UTC seconds, reference MJD, drift seconds/day.
 # https://maia.usno.navy.mil/ser7/tai-utc.dat (checked October 4, 2026)
@@ -59,3 +65,21 @@ def civil_time(ts, instant):
     if policy['earth_rotation_extrapolated']:
         policy['warnings'].append('Beyond the bundled Earth-rotation table: UT1 is extrapolated and future leap seconds are unknown; angles are predictions.')
     return t, policy
+
+
+def load_pinned_timescale(iers_path=None):
+    """Load the verified offline IERS Earth-rotation and leap-second table."""
+    import numpy as np
+    from skyfield import timelib
+
+    path = Path(iers_path) if iers_path is not None else IERS_DATA_PATH
+    raw = path.read_bytes()
+    digest = sha256(raw).hexdigest()
+    if digest != IERS_SHA256:
+        raise ValueError('IERS time-data checksum mismatch; use the pinned official table')
+    with np.load(io.BytesIO(raw), allow_pickle=False) as arrays:
+        daily_tt = arrays['tt_jd_minus_arange'] + np.arange(len(arrays['tt_jd_minus_arange']))
+        daily_delta_t = (arrays['delta_t_1e7'] / 1e7).round(7)
+        leap_dates = arrays['leap_dates']
+        leap_offsets = arrays['leap_offsets']
+    return timelib.Timescale((daily_tt, daily_delta_t), leap_dates, leap_offsets), digest

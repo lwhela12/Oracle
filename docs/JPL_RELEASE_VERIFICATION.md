@@ -71,3 +71,25 @@ Export review found one remaining hardcoded Lahiri label in chart images; the
 follow-up correction uses the chart's actual ayanamsa convention for both image
 and embedded PDF graphics. Final deployment identity and screenshots are recorded
 in the release conversation and `scratch/jpl-release/`.
+
+## Time-data refresh — December 20, 2026
+
+On 2026-12-20, Skyfield 1.55's built-in `iers.npz` (ending `2027-01-23`, 34 days
+remaining) entered the 45-day refresh window (`status: "refresh_due"`), causing
+`.github/workflows/ephemeris-health.yml` to fail on `main`. Because `skyfield==1.55`
+remained the latest upstream PyPI release, the pinned offline Earth-rotation
+archive was rebuilt from official USNO `finals2000A.all`
+(`Last-Modified: Thu, 17 Dec 2026 17:39:21 GMT`) into
+`astrology/jpl/data/iers.npz` with SHA-256 verification:
+
+- Source `finals2000A.all` SHA-256:
+  `d5d82c50f00c07768116e124da0863c663d2eaaad82661a6950be1f19396d92c`.
+- Generated `astrology/jpl/data/iers.npz` SHA-256:
+  `6b69a4eb327ccc82892a370d4b579de9a9714af6c1fd0e5bcad5d205b7437b4f`.
+- Confirmed `tai-utc.dat` has no new leap seconds beyond `2017-01-01` (`37.0 s`).
+- `python scripts/check_ephemeris_release.py` returned `status: "healthy"`,
+  `earth_rotation_table_last_date: "2027-12-24"`, 369 days remaining on 2026-12-20.
+- Boundary comparison (`1850-07-15` through `2140-01-01`): zero planetary
+  longitude changes (`0.000e+00 deg`), zero historical ascendant changes
+  (`1850`–`2017`), and sub-millidegree UT1 updates (`~4.2e-4` to `8.8e-4 deg`)
+  for `2026`–`2027` dates, removing extrapolation through `2027-12-24`.

@@ -13,7 +13,9 @@ DE440: Park et al. (2021), The JPL Planetary and Lunar Ephemerides DE440 and DE4
 https://doi.org/10.3847/1538-3881/abd414
 
 Time data and sidereal equations:
-Skyfield bundled Earth-rotation/leap-second data; USNO historical TAI-UTC:
+Pinned USNO/IERS Earth-rotation and leap-second data (built via Skyfield):
+https://maia.usno.navy.mil/ser7/finals2000A.all
+USNO historical TAI-UTC:
 https://maia.usno.navy.mil/ser7/tai-utc.dat
 IERS Conventions (2010), chapter 5, equation 5.43 (mean lunar node).
 https://iers-conventions.obspm.fr/content/chapter5/icc5.pdf

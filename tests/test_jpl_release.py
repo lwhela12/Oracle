@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 KERNEL = ROOT / "astrology" / "jpl" / "data" / "de440s.bsp"
+IERS_ARCHIVE = ROOT / "astrology" / "jpl" / "data" / "iers.npz"
 EXPECTED_KERNEL_SHA256 = "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2"
 JPL_RUNTIME_AVAILABLE = all(
     importlib.util.find_spec(name) is not None
@@ -33,6 +34,31 @@ class JPLReleaseTests(unittest.TestCase):
             for chunk in iter(lambda: source.read(1024 * 1024), b""):
                 digest.update(chunk)
         self.assertEqual(digest.hexdigest(), EXPECTED_KERNEL_SHA256)
+
+    def test_packaged_iers_archive_matches_pinned_sha256_and_time_health(self):
+        from astrology.jpl.time_scales import IERS_DATA_PATH, IERS_SHA256
+        from astrology.time_health import time_health
+
+        self.assertTrue(IERS_ARCHIVE.is_file())
+        self.assertEqual(IERS_DATA_PATH.resolve(), IERS_ARCHIVE.resolve())
+        digest = sha256(IERS_ARCHIVE.read_bytes()).hexdigest()
+        self.assertEqual(digest, IERS_SHA256)
+        if JPL_RUNTIME_AVAILABLE:
+            from astrology.jpl.engine import QuantumOracleEphemeris
+
+            engine = QuantumOracleEphemeris(KERNEL)
+            try:
+                self.assertEqual(engine.provenance["time_data_sha256"], IERS_SHA256)
+                chart = engine.chart(datetime(2027, 6, 1, 12, tzinfo=timezone.utc))
+            finally:
+                engine.close()
+            health = time_health()
+            self.assertEqual(health["time_data_sha256"], IERS_SHA256)
+            self.assertEqual(
+                chart["provenance"]["time_policy"]["earth_rotation_table_last_date"],
+                health["earth_rotation_table_last_date"],
+            )
+            self.assertFalse(chart["provenance"]["time_policy"]["earth_rotation_extrapolated"])
 
     def test_jpl_is_the_default_backend_and_uses_the_packaged_kernel(self):
         from astrology import backend
@@ -148,6 +174,36 @@ assert "swisseph" not in sys.modules and "astrology.engine" not in sys.modules
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json["code"], "astrology_unavailable")
         self.assertNotIn("PRIVATE-MISSING", response.get_data(as_text=True))
+
+    @requires_jpl_runtime
+    def test_bad_iers_hash_is_sanitized_by_the_api(self):
+        from app import app
+        from astrology import jpl_adapter
+        from astrology.jpl import time_scales
+
+        with tempfile.NamedTemporaryFile(suffix="-PRIVATE-IERS.npz") as bad:
+            bad.write(b"not the pinned IERS archive")
+            bad.flush()
+            with patch.dict(
+                os.environ,
+                {
+                    "ORACLE_ASTROLOGY_ENABLED": "1",
+                    "ORACLE_ANALYTICS_ENABLED": "0",
+                    "ORACLE_ASTROLOGY_BACKEND": "jpl",
+                },
+            ), patch.object(time_scales, "IERS_DATA_PATH", Path(bad.name)), patch.dict(
+                jpl_adapter._INSTANCES, {}, clear=True
+            ):
+                os.environ.pop("ORACLE_JPL_KERNEL_PATH", None)
+                response = app.test_client().post(
+                    "/astrology/chart",
+                    json={"chart_kind": "current", "instant_utc": "2000-01-01T12:00:00Z"},
+                )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json["code"], "astrology_unavailable")
+        body = response.get_data(as_text=True)
+        self.assertNotIn("PRIVATE-IERS", body)
+        self.assertNotIn("checksum", body.lower())
 
     @requires_jpl_runtime
     def test_experiment_modules_are_compatibility_shims(self):

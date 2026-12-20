@@ -14,10 +14,10 @@ import math
 from pathlib import Path
 
 import numpy as np
-from skyfield.api import load, load_file
+from skyfield.api import load_file
 from skyfield.framelib import ecliptic_frame, ICRS_to_J2000
 from skyfield.nutationlib import mean_obliquity
-from .time_scales import civil_time
+from .time_scales import civil_time, load_pinned_timescale
 from .sidereal import true_ayanamsa, nutation_longitude_degrees, CONVENTION_ID, CONVENTION_NAME
 
 ENGINE_VERSION = '1.0.0'
@@ -113,14 +113,15 @@ class QuantumOracleEphemeris:
                 digest.update(chunk)
         if digest.hexdigest() != KERNEL_SHA256:
             raise ValueError('DE440s checksum mismatch; use the pinned official kernel')
+        self.ts, self.iers_sha256 = load_pinned_timescale()  # verified offline IERS/Delta T table
         self.kernel = load_file(str(path))
-        self.ts = load.timescale(builtin=True)  # no runtime IERS/network download
         self.earth = self.kernel[399]
         self.provenance = {
             'library': 'Quantum Oracle Ephemeris', 'library_version': ENGINE_VERSION,
             'engine_version': ENGINE_VERSION, 'skyfield_version': version('skyfield'),
             'jplephem_version': version('jplephem'), 'ephemeris_model': 'JPL DE440s',
             'kernel_sha256': KERNEL_SHA256, 'kernel_source': KERNEL_URL,
+            'time_data_sha256': self.iers_sha256,
             'range_utc': '[1850-01-01, 2150-01-01)',
         }
         # Independent explicit convention; PAC does not fully specify the time/frame
