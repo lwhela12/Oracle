@@ -104,6 +104,27 @@
     } catch { /* Private browsing can restrict storage. Keep collection off. */ }
     return null;
   }
+  // On an earlier visit a live Google tag could start with its default cookie names.
+  // Only retire that stream's cookies when this origin already has a matching choice.
+  function retireDefaultCookies(){
+    if(!measurement || !choice())return;
+    try {
+      const own='_ga_'+measurement.slice(2);
+      const names=document.cookie.split(';').map(part=>part.trim().split('=')[0]);
+      if(!names.includes(own))return;
+      const remove=[own];
+      if(!names.some(k=>k.startsWith('_ga_') && k!==own))remove.push('_ga');
+      const domain=siteDef[0];
+      const parent=domain==='wishes.savedyouaseatstudios.com'?'savedyouaseatstudios.com':
+        domain==='lovers.thenateffect.com'?'thenateffect.com':domain;
+      for(const name of remove){
+        const expire=name+'=; Path=/; Max-Age=0; SameSite=Lax; Secure';
+        document.cookie=expire;
+        document.cookie=expire+'; Domain='+domain;
+        if(domain!==parent)document.cookie=expire+'; Domain='+parent;
+      }
+    } catch { /* Cookies are already blocked. */ }
+  }
   function stop(clearCookies=false) {
     if(expiryTimer)clearTimeout(expiryTimer);
     if (frame) {
@@ -112,6 +133,7 @@
     }
     frame=null;tag=null;lastGoogle='';
     if(clearCookies) {
+      retireDefaultCookies();
       try {
         for(const part of document.cookie.split(';')){
           const k=part.trim().split('=')[0];
@@ -156,12 +178,16 @@
       tag('consent','default',deny);
       tag('consent','update',{...deny,analytics_storage:'granted'});
       tag('set','ads_data_redaction',true);
-      tag('js',new Date());
-      tag('config',measurement,{send_page_view:false,allow_google_signals:false,
+      // Live Google destinations can initialize before config is consumed.
+      // Set the defaults in this isolated frame first, then configure the stream.
+      const config={send_page_view:false,allow_google_signals:false,
         allow_ad_personalization_signals:false,allow_enhanced_conversions:false,
         cookie_domain:'none',cookie_prefix:prefix,cookie_expires:15552000,cookie_update:false,
         cookie_flags:'SameSite=Lax;Secure',page_location:location.origin+'/'+surface,
-        page_title:surface || 'Home',page_referrer:safeReferrer()});
+        page_title:surface || 'Home',page_referrer:safeReferrer()};
+      for(const [field,value] of Object.entries(config))tag('set',field,value);
+      tag('js',new Date());
+      tag('config',measurement,config);
       sendGoogle('view');
       if(!allowed()){stop();return;}
       const js=doc.createElement('script');
@@ -268,6 +294,7 @@
     if(response?.status!==204 || typeof id!=='string' || !/^G-[A-Z0-9]{6,20}$/.test(id)){suspend();return;}
     if(measurement!==id || surface!==path)suspend();
     measurement=id;surface=path;
+    retireDefaultCookies();
     try {mount();if(launch && allowed())begin();} catch {suspend();}
   }
   if(siteDef){
